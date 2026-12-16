@@ -8,11 +8,25 @@ Find the Opus 5.5 breaking changes in your code, your dependencies, and the requ
 
 No API key. No install. Nothing leaves your machine.
 
+[![MIT license](https://img.shields.io/github/license/qiwei66/model-bump)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/qiwei66/model-bump)](https://github.com/qiwei66/model-bump/releases/latest)
+[![Tests](https://github.com/qiwei66/model-bump/actions/workflows/test.yml/badge.svg)](https://github.com/qiwei66/model-bump/actions/workflows/test.yml)
+[![Node 18+](https://img.shields.io/badge/node-%3E%3D18-339933)](package.json)
+[![No API key](https://img.shields.io/badge/API%20key-not%20needed-2ea44f)](#how-it-works)
+
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-<img src="docs/check.svg" alt="model-bump check output" width="820">
-
 </div>
+
+## Install
+
+Nothing to install. Run it straight from GitHub with Node.js 18+:
+
+```bash
+npx github:qiwei66/model-bump check .
+```
+
+## 30-second quickstart
 
 ```bash
 # 1. Static scan: code + lockfiles
@@ -21,6 +35,17 @@ npx github:qiwei66/model-bump check .
 # 2. Run your real app against a local fake Opus 5.5, which rejects exactly what the real one rejects
 npx github:qiwei66/model-bump probe -- python app.py
 ```
+
+Try it on the bundled example first (a 25-line Python app that only swapped the model ID):
+
+```bash
+git clone --depth 1 https://github.com/qiwei66/model-bump && cd model-bump
+node bin/model-bump.js check fixtures/demo
+```
+
+<img src="docs/demo.gif" alt="Terminal recording: model-bump check fixtures/demo finds 4 errors and 2 warnings, each with the offending line, a fix and a link to the migration guide" width="900">
+
+<sub>Real terminal recording of the command above, made with [vhs](https://github.com/charmbracelet/vhs) from [`docs/demo.tape`](docs/demo.tape).</sub>
 
 ## Why
 
@@ -127,6 +152,20 @@ Run `npx github:qiwei66/model-bump rules` for the full list. Every rule links to
 | `silent-structured-output` | warn (probe) | synthetic JSON tool sent without a forced choice |
 | `stream-first-block` | warn | stream handlers that special-case block index 0 |
 | `obsolete-beta`, `output-format-deprecated`, `refusal-unhandled` | info | cleanup |
+
+## How it works
+
+```
+check   your repo ──► regex + lockfile rules (src/rules) ──► findings with file:line, fix, docs link
+probe   your app ──► ANTHROPIC_BASE_URL=http://127.0.0.1:<port> ──► fake Opus 5.5 (src/probe)
+                                                                     ├─ validates every request against the rules
+                                                                     ├─ 400 with the documented error shape, or
+                                                                     └─ 200 in Opus 5.5's response shape (thinking block first, SSE too)
+```
+
+- `check` walks your tree (skipping `node_modules`, `.venv`, build output), runs each [rule](src/rules) over source files and notebooks, and matches manifests and lockfiles against the [known-broken dependency table](src/rules/deps.js). Exit code follows `--fail-on`, so it drops into CI.
+- `probe` starts an HTTP server on `127.0.0.1` that speaks the Messages API, launches your command with the base-URL variables and a dummy key pointing at it, and prints a report of every request it saw when your command exits. No request ever leaves your machine.
+- Zero runtime dependencies: plain Node.js, so `npx` starts in a second or two.
 
 ## How it's verified (and what it can't do)
 
